@@ -29,7 +29,7 @@ class HealthConnectManager(private val context: Context) {
         val record = HydrationRecord(
             startTime = time,
             startZoneOffset = ZoneOffset.UTC,
-            endTime = time,
+            endTime = time.plusMillis(1),
             endZoneOffset = ZoneOffset.UTC,
             volume = Volume.liters(volumeLiters)
         )
@@ -40,7 +40,7 @@ class HealthConnectManager(private val context: Context) {
         val record = NutritionRecord(
             startTime = time,
             startZoneOffset = ZoneOffset.UTC,
-            endTime = time,
+            endTime = time.plusMillis(1),
             endZoneOffset = ZoneOffset.UTC,
             energy = Energy.kilocalories(caloriesKcal),
             name = name
@@ -49,10 +49,17 @@ class HealthConnectManager(private val context: Context) {
     }
 
     suspend fun insertSleep(startTime: Instant, endTime: Instant, notes: String) {
+        // Ensure startTime is before endTime
+        val correctedEndTime = if (!endTime.isAfter(startTime)) {
+            startTime.plusMillis(1)
+        } else {
+            endTime
+        }
+        
         val record = SleepSessionRecord(
             startTime = startTime,
             startZoneOffset = ZoneOffset.UTC,
-            endTime = endTime,
+            endTime = correctedEndTime,
             endZoneOffset = ZoneOffset.UTC,
             notes = notes
         )

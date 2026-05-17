@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace = "com.mcp.healthbridge"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.mcp.healthbridge"
         minSdk = 28
-        targetSdk = 34
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0"
     }
@@ -35,6 +35,13 @@ android {
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.4"
     }
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "META-INF/INDEX.LIST"
+            excludes += "META-INF/io.netty.versions.properties"
+        }
+    }
 }
 
 dependencies {
@@ -46,7 +53,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     
     // Health Connect
-    implementation("androidx.health:health-connect-client:1.1.0-alpha11")
+    implementation("androidx.health.connect:connect-client:1.1.0-alpha11")
 
     // Ktor Server
     val ktor_version = "2.3.6"

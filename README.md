@@ -51,11 +51,22 @@ npm run build
 - `get_sleep_sessions`: Get sleep duration and notes.
 - `list_available_data_types`: Lists all tables in your specific database to help discover more data.
 
-### Writing Data (Local Only)
-*Note: The tools below log data to the local SQLite database backup used by this MCP server. They do **not** sync this data back to Google Health Connect on your Android device.*
+### Writing Data (Sync to Android)
+If the `ANDROID_BRIDGE_URL` is configured, these tools will sync data directly to your Android device's Health Connect database via the companion app. They also update the local SQLite database for consistency.
 - `add_hydration`: Log hydration volume in liters.
 - `add_nutrition`: Log meals and their total kilocalories.
 - `add_sleep_session`: Log new sleep sessions with custom notes.
+
+## Companion Android App (Bridge)
+To sync data back to your phone, you must run the bridge app located in `/android-bridge`.
+
+1. **Open in Android Studio**: Import the `android-bridge` directory.
+2. **Build & Run**: Deploy to your Android device (Android 14+ recommended).
+3. **Grant Permissions**: Open the app on your phone and tap **"Grant Health Permissions"**.
+4. **Get IP Address**: The app will display your phone's local IP (e.g., `192.168.1.15`).
+5. **Set Environment Variable**: Use this IP in your `ANDROID_BRIDGE_URL` configuration.
+
+*Troubleshooting*: If you are on an emulator or cannot connect directly, use `adb forward tcp:8080 tcp:8080` and set `ANDROID_BRIDGE_URL` to `http://localhost:8080`.
 
 ## Note on Schema
 Health Connect schemas can vary slightly between versions. If a tool fails, use `list_available_data_types` to see which tables are present in your backup.

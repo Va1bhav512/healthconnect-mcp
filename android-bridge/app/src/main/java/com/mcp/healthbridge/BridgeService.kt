@@ -23,42 +23,79 @@ import io.ktor.server.routing.routing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import android.util.Log
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
 import java.time.Instant
 
 class BridgeService : Service() {
     private val scope = CoroutineScope(Dispatchers.IO)
     private lateinit var healthConnectManager: HealthConnectManager
-    private var server = embeddedServer(Netty, port = 8080) {
+    private var server = embeddedServer(Netty, port = 8080, host = "0.0.0.0") {
         install(ContentNegotiation) {
-            json()
+            json(Json {
+                ignoreUnknownKeys = true
+                isLenient = true
+                encodeDefaults = true
+            })
         }
         routing {
             post("/api/hydration") {
-                val payload = call.receive<HydrationPayload>()
-                healthConnectManager.insertHydration(
-                    payload.volume_liters,
-                    Instant.parse(payload.date)
-                )
-                call.respond(mapOf("status" to "ok"))
+                try {
+                    val payload = call.receive<HydrationPayload>()
+                    Log.d("BridgeService", "Received hydration: $payload")
+                    healthConnectManager.insertHydration(
+                        payload.volume_liters,
+                        parseInstant(payload.date)
+                    )
+                    call.respond(mapOf("status" to "ok"))
+                } catch (e: Exception) {
+                    Log.e("BridgeService", "Error in hydration", e)
+                    call.respond(io.ktor.http.HttpStatusCode.InternalServerError, mapOf("error" to e.message))
+                }
             }
             post("/api/nutrition") {
-                val payload = call.receive<NutritionPayload>()
-                healthConnectManager.insertNutrition(
-                    payload.calories_kcal,
-                    payload.name,
-                    Instant.parse(payload.date)
-                )
-                call.respond(mapOf("status" to "ok"))
+                try {
+                    val payload = call.receive<NutritionPayload>()
+                    Log.d("BridgeService", "Received nutrition: $payload")
+                    healthConnectManager.insertNutrition(
+                        payload.calories_kcal,
+                        payload.name,
+                        parseInstant(payload.date)
+                    )
+                    call.respond(mapOf("status" to "ok"))
+                } catch (e: Exception) {
+                    Log.e("BridgeService", "Error in nutrition", e)
+                    call.respond(io.ktor.http.HttpStatusCode.InternalServerError, mapOf("error" to e.message))
+                }
             }
             post("/api/sleep") {
-                val payload = call.receive<SleepPayload>()
-                healthConnectManager.insertSleep(
-                    Instant.parse(payload.startDate),
-                    Instant.parse(payload.endDate),
-                    payload.notes
-                )
-                call.respond(mapOf("status" to "ok"))
+                try {
+                    val payload = call.receive<SleepPayload>()
+                    Log.d("BridgeService", "Received sleep: $payload")
+                    healthConnectManager.insertSleep(
+                        parseInstant(payload.startDate),
+                        parseInstant(payload.endDate),
+                        payload.notes
+                    )
+                    call.respond(mapOf("status" to "ok"))
+                } catch (e: Exception) {
+                    Log.e("BridgeService", "Error in sleep", e)
+                    call.respond(io.ktor.http.HttpStatusCode.InternalServerError, mapOf("error" to e.message))
+                }
             }
+        }
+    }
+
+    private fun parseInstant(dateStr: String): Instant {
+        return try {
+            if (dateStr.contains("Z") || dateStr.contains("+") || dateStr.contains("-", true) && dateStr.count { it == '-' } > 2) {
+                Instant.parse(dateStr)
+            } else {
+                Instant.parse("${dateStr}Z")
+            }
+        } catch (e: Exception) {
+            Instant.now()
         }
     }
 
@@ -67,7 +104,11 @@ class BridgeService : Service() {
         healthConnectManager = HealthConnectManager(this)
         startForeground(1, createNotification())
         scope.launch {
-            server.start(wait = true)
+            try {
+                server.start(wait = true)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 

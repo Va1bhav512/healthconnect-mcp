@@ -20,8 +20,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var healthConnectManager: HealthConnectManager
 
     private val requestPermissionLauncher = registerForActivityResult(
-        PermissionController.createActivityResultContract()
-    ) { granted ->
+        androidx.health.connect.client.PermissionController.createRequestPermissionResultContract()
+    ) { granted: Set<String> ->
         if (granted.containsAll(healthConnectManager.permissions)) {
             startBridgeService()
         }
@@ -78,17 +78,22 @@ class MainActivity : ComponentActivity() {
 
     private fun getLocalIpAddress(): String? {
         try {
-            val en = NetworkInterface.getNetworkInterfaces()
-            while (en.hasMoreElements()) {
-                val intf = en.nextElement()
-                val enumIpAddr = intf.inetAddresses
-                while (enumIpAddr.hasMoreElements()) {
-                    val inetAddress = enumIpAddr.nextElement()
-                    if (!inetAddress.isLoopbackAddress && inetAddress is InetAddress) {
-                        val ip = inetAddress.hostAddress
-                        if (ip?.contains(":") == false) return ip
-                    }
+            val interfaces = NetworkInterface.getNetworkInterfaces().toList()
+            // Prioritize Wi-Fi (wlan0) then Ethernet (eth0)
+            for (name in listOf("wlan0", "eth0", "en0")) {
+                val intf = interfaces.find { it.name.contains(name, ignoreCase = true) }
+                val address = intf?.inetAddresses?.asSequence()?.find { 
+                    !it.isLoopbackAddress && it is java.net.Inet4Address 
                 }
+                if (address != null) return address.hostAddress
+            }
+            
+            // Fallback to any valid IPv4
+            for (intf in interfaces) {
+                val address = intf.inetAddresses.asSequence().find { 
+                    !it.isLoopbackAddress && it is java.net.Inet4Address 
+                }
+                if (address != null) return address.hostAddress
             }
         } catch (ex: Exception) {
             ex.printStackTrace()
