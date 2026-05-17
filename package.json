@@ -1,0 +1,32 @@
+{
+  "name": "healthconnect-mcp",
+  "version": "1.0.0",
+  "description": "MCP server for Google Health Connect data",
+  "type": "module",
+  "main": "build/index.js",
+  "bin": {
+    "healthconnect-mcp": "build/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node build/index.js",
+    "dev": "tsc --watch"
+  },
+  "keywords": [
+    "mcp",
+    "health-connect",
+    "google-health"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.1",
+    "sqlite": "^5.1.1",
+    "sqlite3": "^5.1.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/sqlite3": "^5.0.0",
+    "typescript": "^5.3.3"
+  }
+}
