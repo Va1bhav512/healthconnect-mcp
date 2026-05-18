@@ -18,15 +18,16 @@ import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
+import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import android.util.Log
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 class BridgeService : Service() {
     private val scope = CoroutineScope(Dispatchers.IO)
@@ -40,6 +41,48 @@ class BridgeService : Service() {
             })
         }
         routing {
+            get("/api/steps") {
+                try {
+                    val startDate = call.request.queryParameters["startDate"] ?: return@get call.respond(io.ktor.http.HttpStatusCode.BadRequest, "Missing startDate")
+                    val endDate = call.request.queryParameters["endDate"]
+                    val start = parseInstant(startDate)
+                    val end = if (endDate != null) parseInstant(endDate) else start.plus(1, ChronoUnit.DAYS)
+                    
+                    val steps = healthConnectManager.getSteps(start, end)
+                    call.respond(steps)
+                } catch (e: Exception) {
+                    Log.e("BridgeService", "Error getting steps", e)
+                    call.respond(io.ktor.http.HttpStatusCode.InternalServerError, mapOf("error" to e.message))
+                }
+            }
+            get("/api/heart_rate") {
+                try {
+                    val startDate = call.request.queryParameters["startDate"] ?: return@get call.respond(io.ktor.http.HttpStatusCode.BadRequest, "Missing startDate")
+                    val endDate = call.request.queryParameters["endDate"]
+                    val start = parseInstant(startDate)
+                    val end = if (endDate != null) parseInstant(endDate) else start.plus(1, ChronoUnit.DAYS)
+                    
+                    val hr = healthConnectManager.getHeartRate(start, end)
+                    call.respond(hr)
+                } catch (e: Exception) {
+                    Log.e("BridgeService", "Error getting heart rate", e)
+                    call.respond(io.ktor.http.HttpStatusCode.InternalServerError, mapOf("error" to e.message))
+                }
+            }
+            get("/api/sleep") {
+                try {
+                    val startDate = call.request.queryParameters["startDate"] ?: return@get call.respond(io.ktor.http.HttpStatusCode.BadRequest, "Missing startDate")
+                    val endDate = call.request.queryParameters["endDate"]
+                    val start = parseInstant(startDate)
+                    val end = if (endDate != null) parseInstant(endDate) else start.plus(1, ChronoUnit.DAYS)
+                    
+                    val sleep = healthConnectManager.getSleepSessions(start, end)
+                    call.respond(sleep)
+                } catch (e: Exception) {
+                    Log.e("BridgeService", "Error getting sleep", e)
+                    call.respond(io.ktor.http.HttpStatusCode.InternalServerError, mapOf("error" to e.message))
+                }
+            }
             post("/api/hydration") {
                 try {
                     val payload = call.receive<HydrationPayload>()
@@ -89,8 +132,10 @@ class BridgeService : Service() {
 
     private fun parseInstant(dateStr: String): Instant {
         return try {
-            if (dateStr.contains("Z") || dateStr.contains("+") || dateStr.contains("-", true) && dateStr.count { it == '-' } > 2) {
+            if (dateStr.contains("Z") || dateStr.contains("+") || (dateStr.contains("-", true) && dateStr.count { it == '-' } > 2)) {
                 Instant.parse(dateStr)
+            } else if (dateStr.length == 10) { // YYYY-MM-DD
+                Instant.parse("${dateStr}T00:00:00Z")
             } else {
                 Instant.parse("${dateStr}Z")
             }
@@ -102,7 +147,17 @@ class BridgeService : Service() {
     override fun onCreate() {
         super.onCreate()
         healthConnectManager = HealthConnectManager(this)
-        startForeground(1, createNotification())
+        
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            startForeground(
+                1, 
+                createNotification(), 
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            startForeground(1, createNotification())
+        }
+        
         scope.launch {
             try {
                 server.start(wait = true)

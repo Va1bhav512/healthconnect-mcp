@@ -21,3 +21,23 @@ data class SleepPayload(
     val endDate: String,
     val notes: String
 )
+
+@Serializable
+data class StepRecord(
+    val day: String,
+    val total_steps: Long
+)
+
+@Serializable
+data class HeartRateRecord(
+    val time: String,
+    val beats_per_minute: Long
+)
+
+@Serializable
+data class SleepSessionRecord(
+    val start: String,
+    val end: String,
+    val duration_minutes: Long,
+    val notes: String
+)
